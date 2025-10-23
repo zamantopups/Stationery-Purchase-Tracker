@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stationery Purchase Tracker</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar for better aesthetics */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1; /* slate-300 */
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background-color: #f1f5f9; /* slate-100 */
+        }
+        
+        /* New: Print Styles */
+        @media print {
+            /* Hide all non-essential elements for a clean printout */
+            .print-hide {
+                display: none !important;
+            }
+            body {
+                background-color: white !important;
+                padding: 0;
+            }
+            /* Remove container restrictions for full-page print */
+            .max-w-4xl, .bg-white, .shadow-xl, .rounded-2xl {
+                max-width: none !important;
+                margin: 0;
+                padding: 0;
+                box-shadow: none !important;
+                border: none !important;
+            }
+            /* Ensure the table takes full width */
+            .min-w-full {
+                width: 100% !important;
+            }
+            /* Make the header simpler */
+            header p {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans min-h-screen p-4 sm:p-8">
+
+    <div class="max-w-4xl mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl sm:text-4xl font-extrabold text-gray-800 tracking-tight">Stationery Items Purchasing</h1>
+            <p class="text-gray-500 mt-2 print-hide">Data is saved directly in your browser using Local Storage (PKR).</p>
+        </header>
+
+        <!-- Main Application Card -->
+        <div class="bg-white shadow-xl rounded-2xl p-4 sm:p-8">
+            
+            <!-- Message Box -->
+            <div id="message-box" class="text-center text-sm font-medium mb-4 p-2 rounded-lg text-blue-800 bg-blue-100 hidden print-hide">
+                Item added successfully!
+            </div>
+            
+            <!-- Add New Item Form -->
+            <form id="addItemForm" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 mb-6 p-4 border border-gray-200 rounded-xl bg-gray-50 print-hide">
+                
+                <div class="col-span-2 md:col-span-1">
+                    <label for="item-name" class="block text-sm font-medium text-gray-700 mb-1">Item Name</label>
+                    <input type="text" id="item-name" placeholder="e.g., Pen/Paper" required class="w-full p-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150">
+                </div>
+
+                <div>
+                    <label for="item-qty" class="block text-sm font-medium text-gray-700 mb-1">Qty</label>
+                    <input type="number" id="item-qty" value="1" min="1" required class="w-full p-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150 calculate">
+                </div>
+
+                <div class="md:col-span-1">
+                    <!-- This field is the manual input for the total cost -->
+                    <label for="item-amount" class="block text-sm font-medium text-gray-700 mb-1">Amount (PKR)</label>
+                    <input type="number" id="item-amount" value="0.00" min="0" step="0.01" required class="w-full p-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150 calculate">
+                </div>
+                
+                <div>
+                    <!-- This field is read-only and shows the calculated rate -->
+                    <label for="item-rate" class="block text-sm font-medium text-gray-700 mb-1">Rate (PKR)</label>
+                    <input type="text" id="item-rate" value="0.00" readonly class="w-full p-2 border border-gray-300 rounded-lg bg-gray-200 font-bold text-gray-800">
+                </div>
+
+                <!-- Submit Button -->
+                <div class="col-span-2 md:col-span-4 lg:col-span-1 flex items-end">
+                    <button type="submit" id="submit-btn" class="w-full h-[42px] bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-200">
+                        Add Item
+                    </button>
+                </div>
+            </form>
+
+            <h2 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">Purchase List</h2>
+
+            <!-- Items Table -->
+            <div class="overflow-x-auto custom-scrollbar">
+                <table class="min-w-full divide-y divide-gray-200 rounded-lg overflow-hidden">
+                    <thead class="bg-blue-600 text-white">
+                        <tr>
+                            <!-- Adjusted for 7 columns -->
+                            <th class="px-3 py-3 text-left text-xs font-medium uppercase tracking-wider rounded-tl-lg">Auto Date</th>
+                            <th class="px-3 py-3 text-left text-xs font-medium uppercase tracking-wider">Items</th>
+                            <th class="px-3 py-3 text-right text-xs font-medium uppercase tracking-wider">Qty</th>
+                            <th class="px-3 py-3 text-right text-xs font-medium uppercase tracking-wider">P. Rate (PKR)</th>
+                            <th class="px-3 py-3 text-right text-xs font-medium uppercase tracking-wider">Rate (PKR)</th>
+                            <th class="px-3 py-3 text-right text-xs font-medium uppercase tracking-wider">Amount (PKR)</th>
+                            <!-- Action Column Header is now marked to be hidden in print -->
+                            <th class="px-3 py-3 text-center text-xs font-medium uppercase tracking-wider rounded-tr-lg print-hide">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="items-list" class="bg-white divide-y divide-gray-200">
+                        <!-- Items will be inserted here by JavaScript -->
+                        <tr>
+                            <!-- Colspan changed to 7 -->
+                            <td colspan="7" class="p-4 text-center text-gray-500" id="loading-indicator">
+                                Loading items from browser storage...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Grand Total Section & Print Button (New Layout) -->
+            <div class="mt-6 flex justify-between items-center">
+                <!-- NEW PRINT BUTTON -->
+                <button onclick="window.print()" class="print-hide bg-gray-500 hover:bg-gray-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-200 flex items-center text-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M5 4v2H3v7a2 2 0 002 2h10a2 2 0 002-2V6h-2V4a2 2 0 00-2-2H7a2 2 0 00-2 2zm10 2v3H5V6h10z" clip-rule="evenodd" />
+                        <path d="M5 13a2 2 0 00-2 2v2a2 2 0 002 2h10a2 2 0 002-2v-2a2 2 0 00-2-2H5z" />
+                    </svg>
+                    Print Transactions
+                </button>
+                
+                <div class="bg-blue-50 border border-blue-200 p-4 rounded-xl shadow-inner w-full max-w-xs">
+                    <p class="text-lg font-semibold text-gray-700 flex justify-between">
+                        <span>Grand Total:</span>
+                        <span id="grand-total" class="2xl font-extrabold text-blue-700">PKR 0.00</span>
+                    </p>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Data Backup & Recovery Section (NEW) -->
+        <div class="mt-8 pt-6 border-t border-gray-200 bg-white shadow-xl rounded-2xl p-4 sm:p-8 print-hide">
+            <h2 class="text-xl font-bold text-gray-800 mb-4">Data Backup & Recovery (External Save)</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- Export Button -->
+                <button id="export-btn" onclick="exportData()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-4 rounded-lg shadow-md transition duration-200 flex items-center justify-center text-base">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L10 11.586l2.293-2.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd" />
+                        <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v7a1 1 0 11-2 0V4a1 1 0 011-1z" clip-rule="evenodd" />
+                    </svg>
+                    Export Data (Backup)
+                </button>
+
+                <!-- Import File Input and Button -->
+                <div class="flex flex-col sm:flex-row gap-2 items-center">
+                    <input type="file" id="import-file" accept=".json" class="hidden" onchange="importData()">
+                    <button id="import-btn" onclick="document.getElementById('import-file').click()" class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-3 px-4 rounded-lg shadow-md transition duration-200 flex items-center justify-center text-base">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                            <path d="M7 3a1 1 0 011-1h4a1 1 0 110 2H8a1 1 0 01-1-1z" />
+                            <path fill-rule="evenodd" d="M3.5 5a.5.5 0 01.5.5V15a.5.5 0 00.5.5h11a.5.5 0 00.5-.5V5.5a.5.5 0 011 0V15a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 013 15V5.5a.5.5 0 01.5-.5z" clip-rule="evenodd" />
+                            <path fill-rule="evenodd" d="M10 3.5a.5.5 0 01.5.5v3.586l1.293-1.293a.5.5 0 11.707.707l-2 2a.5.5 0 01-.707 0l-2-2a.5.5 0 11.707-.707L9.5 7.586V4a.5.5 0 01.5-.5z" clip-rule="evenodd" />
+                        </svg>
+                        Import Data
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Logic using Local Storage -->
+    <script>
+        const STORAGE_KEY = 'stationeryPurchases';
+        
+        const itemNameInput = document.getElementById('item-name');
+        const itemQtyInput = document.getElementById('item-qty');
+        const itemRateInput = document.getElementById('item-rate');
+        const itemAmountInput = document.getElementById('item-amount');
+        const itemsListEl = document.getElementById('items-list');
+        const grandTotalEl = document.getElementById('grand-total');
+        const messageBoxEl = document.getElementById('message-box');
+        const loadingIndicator = document.getElementById('loading-indicator');
+
+        // --- Helper Functions ---
+
+        /**
+         * Shows a temporary message in the message box.
+         * @param {string} message - The message to display.
+         * @param {string} type - 'success' or 'error'.
+         */
+        function showMessage(message, type = 'success') {
+            messageBoxEl.textContent = message;
+            messageBoxEl.classList.remove('hidden', 'bg-blue-100', 'text-blue-800', 'bg-red-100', 'text-red-800');
+            
+            if (type === 'success') {
+                messageBoxEl.classList.add('bg-blue-100', 'text-blue-800');
+            } else {
+                messageBoxEl.classList.add('bg-red-100', 'text-red-800');
+            }
+
+            // Hide the message after 3 seconds
+            setTimeout(() => {
+                messageBoxEl.classList.add('hidden');
+            }, 3000);
+        }
+
+        /**
+         * Calculates the Rate (Amount / Qty) and updates the readonly field.
+         */
+        function calculateRate() {
+            const qty = parseFloat(itemQtyInput.value) || 0;
+            const amount = parseFloat(itemAmountInput.value) || 0;
+            let rate = 0;
+
+            if (qty > 0) {
+                rate = amount / qty;
+                itemRateInput.value = rate.toFixed(2);
+            } else {
+                // If quantity is zero, rate is undefined.
+                itemRateInput.value = 'N/A';
+            }
+        }
+
+        /**
+         * Loads items from localStorage.
+         * @returns {Array<Object>} The list of purchase items.
+         */
+        function loadItems() {
+            try {
+                const json = localStorage.getItem(STORAGE_KEY);
+                return json ? JSON.parse(json) : [];
+            } catch (error) {
+                console.error("Error loading items from local storage:", error);
+                showMessage("Failed to load data from browser storage.", 'error');
+                return [];
+            }
+        }
+
+        /**
+         * Saves the list of items to localStorage.
+         * @param {Array<Object>} items - The list of purchase items to save.
+         */
+        function saveItems(items) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+            } catch (error) {
+                console.error("Error saving items to local storage:", error);
+                showMessage("Failed to save data to browser storage.", 'error');
+            }
+        }
+
+        /**
+         * Renders the purchase items list and updates the grand total.
+         * @param {Array<Object>} items - The list of purchase items.
+         */
+        function renderPurchases(items) {
+            let totalAmount = 0;
+            let html = '';
+
+            // Sort items by date, newest first.
+            items.sort((a, b) => b.date.localeCompare(a.date));
+
+            if (items.length === 0) {
+                // Colspan changed to 7
+                html = `<tr><td colspan="7" class="p-4 text-center text-gray-400">No purchases found. Add a new item above!</td></tr>`;
+                loadingIndicator.style.display = 'none';
+            } else {
+                loadingIndicator.style.display = 'none';
+                items.forEach(item => {
+                    // Format ISO date string into a readable local date
+                    const date = new Date(item.date).toLocaleDateString();
+                    const amount = item.amount || 0;
+                    const rate = item.rate; // Rate is stored as a number (0 if N/A)
+
+                    // Determine the display string for the Rate (PKR)
+                    const rateDisplay = typeof rate === 'number' ? rate.toFixed(2) : 'N/A'; // Ensure it's 'N/A' if not a number
+
+                    // Calculate the purchasing rate (Rate + 60%).
+                    // Calculation: rate * 1.6
+                    const calculatedPRate = (typeof rate === 'number' && rate > 0) ? (rate * 1.6) : 'N/A';
+                    
+                    // Logic to show only the whole number part (Math.floor())
+                    const purchasingRate = calculatedPRate !== 'N/A' ? Math.floor(calculatedPRate).toString() : 'N/A';
+
+                    totalAmount += amount;
+
+                    html += `
+                        <tr class="hover:bg-gray-50 transition duration-100">
+                            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500">${date}</td>
+                            <td class="px-3 py-2 whitespace-normal text-sm font-medium text-gray-900">${item.itemName}</td>
+                            <td class="px-3 py-2 whitespace-nowrap text-sm text-right text-gray-500">${item.qty.toLocaleString()}</td>
+                            <!-- Updated Purchasing Rate Column to display only the whole number -->
+                            <td class="px-3 py-2 whitespace-nowrap text-sm text-right font-semibold text-green-700">
+                                PKR ${purchasingRate}
+                            </td>
+                            <td class="px-3 py-2 whitespace-nowrap text-sm text-right text-gray-500">PKR ${rateDisplay}</td>
+                            <td class="px-3 py-2 whitespace-nowrap text-base text-right font-bold text-gray-800">PKR ${amount.toFixed(2)}</td>
+                            <!-- Action Column cell is now marked to be hidden in print -->
+                            <td class="px-3 py-2 whitespace-nowrap text-center text-sm print-hide">
+                                <button onclick="deleteItem('${item.date}')" class="text-red-500 hover:text-red-700 transition duration-150 p-1 rounded-full hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-500">
+                                    <!-- SVG Trash Icon -->
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                        <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm4 0a1 1 0 10-2 0v6a1 1 0 102 0V8z" clip-rule="evenodd" />
+                                    </svg>
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            }
+            
+            // Update table and total
+            itemsListEl.innerHTML = html;
+            grandTotalEl.textContent = `PKR ${totalAmount.toFixed(2)}`;
+        }
+
+        /**
+         * Deletes an item from local storage using its date string as a unique ID.
+         * @param {string} dateId - The ISO date string of the item to delete.
+         */
+        function deleteItem(dateId) {
+            let currentItems = loadItems();
+            
+            // Filter out the item that matches the dateId
+            const updatedItems = currentItems.filter(item => item.date !== dateId);
+
+            if (updatedItems.length < currentItems.length) {
+                // Item found and deleted
+                saveItems(updatedItems);
+                renderPurchases(updatedItems);
+                showMessage("Transaction deleted successfully.", 'success');
+            } else {
+                // Item not found (should not happen normally)
+                showMessage("Error: Could not find transaction to delete.", 'error');
+            }
+        }
+
+        /**
+         * Exports all data from local storage as a downloadable JSON file. (NEW FUNCTION)
+         */
+        function exportData() {
+            const items = loadItems();
+            if (items.length === 0) {
+                showMessage("No data available to export.", 'error');
+                return;
+            }
+
+            try {
+                const jsonString = JSON.stringify(items, null, 2);
+                const blob = new Blob([jsonString], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `stationery_purchase_backup_${new Date().toISOString().slice(0, 10)}.json`;
+                
+                // Append anchor to body, click it, and remove it
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                
+                showMessage(`Successfully exported ${items.length} records.`, 'success');
+            } catch (error) {
+                console.error("Export failed:", error);
+                showMessage("Export failed. See console for details.", 'error');
+            }
+        }
+
+        /**
+         * Imports data from a user-selected JSON file. (NEW FUNCTION)
+         */
+        function importData() {
+            const fileInput = document.getElementById('import-file');
+            const file = fileInput.files[0];
+
+            if (!file) {
+                // This will not be triggered if called from onchange, but good practice
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const importedItems = JSON.parse(e.target.result);
+                    
+                    if (!Array.isArray(importedItems) || importedItems.some(item => !item.date || !item.itemName || typeof item.amount !== 'number')) {
+                        showMessage("Import failed: File content is not a valid list of purchase records.", 'error');
+                        return;
+                    }
+
+                    // Overwrite local storage with imported data
+                    saveItems(importedItems);
+                    renderPurchases(importedItems);
+
+                    // Clear the file input so the same file can be imported again if needed
+                    fileInput.value = '';
+
+                    showMessage(`Successfully imported ${importedItems.length} records.`, 'success');
+
+                } catch (error) {
+                    console.error("Import failed:", error);
+                    showMessage("Import failed: Invalid JSON file format.", 'error');
+                }
+            };
+            
+            reader.readAsText(file);
+        }
+
+
+        // --- Event Listeners and Initialization ---
+
+        // 1. Attach event listeners for calculating rate on Qty or Amount input change
+        document.querySelectorAll('.calculate').forEach(input => {
+            input.addEventListener('input', calculateRate);
+        });
+
+        // 2. Handle form submission to add new item
+        document.getElementById('addItemForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+
+            // Get current list of items
+            const currentItems = loadItems();
+            
+            try {
+                const qty = parseFloat(itemQtyInput.value);
+                const amount = parseFloat(itemAmountInput.value);
+                // The rate stored here is the calculated rate (with decimals)
+                const rate = itemRateInput.value === 'N/A' ? 0 : parseFloat(itemRateInput.value); 
+                
+                // Perform final validation
+                if (qty <= 0 && amount > 0) {
+                    showMessage("Error: Quantity must be greater than zero when the Amount is entered.", 'error');
+                    return;
+                }
+                
+                const newItem = {
+                    // Use ISO string for a stable date format (Auto Date)
+                    date: new Date().toISOString(), 
+                    itemName: itemNameInput.value.trim(),
+                    qty: qty,
+                    rate: rate, // Calculated value (with decimals)
+                    amount: amount, // Manually entered value
+                };
+                
+                // Add new item to the list
+                currentItems.push(newItem);
+
+                // Save updated list back to local storage
+                saveItems(currentItems);
+
+                // Re-render the list
+                renderPurchases(currentItems);
+
+                // Clear form inputs after successful save
+                itemNameInput.value = '';
+                itemQtyInput.value = '1';
+                itemAmountInput.value = '0.00';
+                calculateRate(); // Recalculate and reset Rate field
+
+                showMessage(`Item "${newItem.itemName}" added successfully.`);
+
+            } catch (error) {
+                console.error("Error adding item: ", error);
+                showMessage("Failed to process item addition.", 'error');
+            }
+        });
+
+        // 3. Attach event listener for file import change
+        document.getElementById('import-file').addEventListener('change', importData);
+
+
+        // 4. Initialization on page load
+        window.onload = function() {
+            calculateRate(); // Initial calculation for the form
+            const initialItems = loadItems();
+            renderPurchases(initialItems);
+        };
+    </script>
+
+</body>
+</html>
